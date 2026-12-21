@@ -1,0 +1,9 @@
+path: D:\electric-bike-detection\docs\data
+train: D:\electric-bike-detection\docs\data\train\images
+val: D:\electric-bike-detection\docs\data\valid\images
+test: D:\electric-bike-detection\docs\data\test\images
+nc: 3
+names:
+- bicycle
+- motorcycle
+- person

@@ -1,0 +1,36 @@
+{
+  "video": "D:\\electric-bike-detection\\uploads\\videos\\c9336c2ee9aa40b986f55a944bc4c82c.mp4",
+  "output": "D:\\electric-bike-detection\\uploads\\videos\\low-confidence-alarm-test.mp4",
+  "model": "D:\\electric-bike-detection\\weights\\elevator_yolov8n-best.pt",
+  "roi": {
+    "points": [
+      [
+        0.378638,
+        0.7086
+      ],
+      [
+        0.543034,
+        0.95958
+      ],
+      [
+        0.663777,
+        0.961232
+      ],
+      [
+        0.829102,
+        0.675576
+      ],
+      [
+        0.611765,
+        0.459271
+      ]
+    ],
+    "min_overlap": 0.15
+  },
+  "processed_frames": 434,
+  "source_frames_read": 434,
+  "elapsed_seconds": 19.623,
+  "processing_fps": 22.116,
+  "event_count": 0,
+  "events": []
+}

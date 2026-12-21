@@ -1,0 +1,11 @@
+path: ../../docs/data
+train: train/images
+val: valid/images
+test: test/images
+
+nc: 3
+names:
+  - bicycle
+  - motorcycle
+  - person
+

@@ -1,0 +1,73 @@
+{
+  "dataset": {
+    "config_path": "D:\\electric-bike-detection\\backend\\configs\\elevator_dataset.yaml",
+    "dataset_root": "D:\\electric-bike-detection\\docs\\data",
+    "class_names": [
+      "bicycle",
+      "motorcycle",
+      "person"
+    ],
+    "split_paths": {
+      "train": "D:\\electric-bike-detection\\docs\\data\\train\\images",
+      "val": "D:\\electric-bike-detection\\docs\\data\\valid\\images",
+      "test": "D:\\electric-bike-detection\\docs\\data\\test\\images"
+    },
+    "image_counts": {
+      "train": 5291,
+      "val": 1168,
+      "test": 652
+    },
+    "label_counts": {
+      "train": 5291,
+      "val": 1168,
+      "test": 652
+    },
+    "box_counts": {
+      "train": 10806,
+      "val": 2460,
+      "test": 1328
+    },
+    "class_counts": {
+      "bicycle": 489,
+      "motorcycle": 5881,
+      "person": 8224
+    },
+    "split_class_counts": {
+      "train": {
+        "bicycle": 372,
+        "motorcycle": 4363,
+        "person": 6071
+      },
+      "val": {
+        "bicycle": 76,
+        "motorcycle": 965,
+        "person": 1419
+      },
+      "test": {
+        "bicycle": 41,
+        "motorcycle": 553,
+        "person": 734
+      }
+    },
+    "total_images": 7111,
+    "total_boxes": 14594
+  },
+  "training": {
+    "data": "D:\\electric-bike-detection\\backend\\configs\\elevator_dataset.yaml",
+    "model": "D:\\electric-bike-detection\\weights\\yolov8n.pt",
+    "epochs": 50,
+    "image_size": 640,
+    "batch": 8,
+    "device": "0",
+    "workers": 2,
+    "patience": 15,
+    "seed": 42,
+    "name": "elevator_yolov8n",
+    "project": "D:\\electric-bike-detection\\backend\\runs\\detect",
+    "copy_best_to": "D:\\electric-bike-detection\\weights\\elevator_yolov8n-best.pt",
+    "cache": false,
+    "resume": false,
+    "resolved_data": "D:\\electric-bike-detection\\backend\\runtime\\elevator_dataset.resolved.yaml"
+  },
+  "run_dir": "D:\\electric-bike-detection\\backend\\runs\\detect\\elevator_yolov8n"
+}

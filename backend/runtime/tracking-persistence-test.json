@@ -1,0 +1,79 @@
+{
+  "video": "D:\\electric-bike-detection\\uploads\\videos\\e4dc468053fb4e5db9575534c88d5ba4.mp4",
+  "output": "D:\\electric-bike-detection\\uploads\\videos\\tracking-persistence-test.mp4",
+  "model": "D:\\electric-bike-detection\\weights\\elevator_yolov8n-best.pt",
+  "roi": {
+    "points": [
+      [
+        0.277399,
+        0.763089
+      ],
+      [
+        0.402786,
+        0.994255
+      ],
+      [
+        0.680495,
+        0.990953
+      ],
+      [
+        0.788235,
+        0.814276
+      ],
+      [
+        0.576471,
+        0.446061
+      ]
+    ],
+    "min_overlap": 0.15
+  },
+  "processed_frames": 950,
+  "source_frames_read": 950,
+  "elapsed_seconds": 24.43,
+  "processing_fps": 38.887,
+  "event_count": 2,
+  "events": [
+    {
+      "event_key": "local:e4dc468053fb4e5db9575534c88d5ba4:1:0",
+      "track_id": 1,
+      "class_id": 1,
+      "class_name": "motorcycle",
+      "confidence": 0.5278432369232178,
+      "bbox": {
+        "x1": 397.55303955078125,
+        "y1": 142.50265502929688,
+        "x2": 616.1608276367188,
+        "y2": 532.2774047851562
+      },
+      "roi_evaluation": {
+        "center_inside": false,
+        "overlap_ratio": 0.19033945594047896,
+        "is_hit": true
+      },
+      "frame_index": 90,
+      "video_time_ms": 3600.0,
+      "event_seq": 0
+    },
+    {
+      "event_key": "local:e4dc468053fb4e5db9575534c88d5ba4:6:0",
+      "track_id": 6,
+      "class_id": 1,
+      "class_name": "motorcycle",
+      "confidence": 0.47982144355773926,
+      "bbox": {
+        "x1": 534.4647216796875,
+        "y1": 312.1258850097656,
+        "x2": 865.0078125,
+        "y2": 718.5419921875
+      },
+      "roi_evaluation": {
+        "center_inside": true,
+        "overlap_ratio": 0.815673011456144,
+        "is_hit": true
+      },
+      "frame_index": 382,
+      "video_time_ms": 15280.000000000002,
+      "event_seq": 0
+    }
+  ]
+}

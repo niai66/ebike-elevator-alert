@@ -1,0 +1,67 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Node
+node_modules/
+frontend/dist/
+dist/
+build/
+
+# 本机配置和密钥
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+config.local.*
+configs/*.local.*
+
+# 运行时文件
+uploads/*
+!uploads/.gitkeep
+logs/
+*.log
+*.db
+*.sqlite
+*.sqlite3
+backups/
+*.dump.sql
+alarm_evidence/
+
+# 数据集
+docs/data/
+datasets/
+data/raw/
+data/processed/
+*.mp4
+*.avi
+*.mov
+*.mkv
+
+# 模型和训练产物
+weights/
+checkpoints/
+runs/
+wandb/
+*.pt
+*.pth
+*.onnx
+*.engine
+*.tflite
+
+# 编辑器和系统文件
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+Desktop.ini
+~$*
+*.tmp

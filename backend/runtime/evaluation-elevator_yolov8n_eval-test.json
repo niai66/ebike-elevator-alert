@@ -1,0 +1,65 @@
+{
+  "weights": "D:\\electric-bike-detection\\weights\\elevator_yolov8n-best.pt",
+  "dataset": {
+    "config_path": "D:\\electric-bike-detection\\backend\\configs\\elevator_dataset.yaml",
+    "dataset_root": "D:\\electric-bike-detection\\docs\\data",
+    "class_names": [
+      "bicycle",
+      "motorcycle",
+      "person"
+    ],
+    "split_paths": {
+      "train": "D:\\electric-bike-detection\\docs\\data\\train\\images",
+      "val": "D:\\electric-bike-detection\\docs\\data\\valid\\images",
+      "test": "D:\\electric-bike-detection\\docs\\data\\test\\images"
+    },
+    "image_counts": {
+      "train": 5291,
+      "val": 1168,
+      "test": 652
+    },
+    "label_counts": {
+      "train": 5291,
+      "val": 1168,
+      "test": 652
+    },
+    "box_counts": {
+      "train": 10806,
+      "val": 2460,
+      "test": 1328
+    },
+    "class_counts": {
+      "bicycle": 489,
+      "motorcycle": 5881,
+      "person": 8224
+    },
+    "split_class_counts": {
+      "train": {
+        "bicycle": 372,
+        "motorcycle": 4363,
+        "person": 6071
+      },
+      "val": {
+        "bicycle": 76,
+        "motorcycle": 965,
+        "person": 1419
+      },
+      "test": {
+        "bicycle": 41,
+        "motorcycle": 553,
+        "person": 734
+      }
+    },
+    "total_images": 7111,
+    "total_boxes": 14594
+  },
+  "split": "test",
+  "metrics": {
+    "metrics/precision(B)": 0.9263377039187711,
+    "metrics/recall(B)": 0.9177719092676021,
+    "metrics/mAP50(B)": 0.9557462843388865,
+    "metrics/mAP50-95(B)": 0.8022848621451327,
+    "fitness": 0.8022848621451327
+  },
+  "save_dir": "D:\\electric-bike-detection\\backend\\runs\\val\\elevator_yolov8n_eval"
+}
