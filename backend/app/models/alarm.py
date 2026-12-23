@@ -27,6 +27,7 @@ class AlarmRecord(TimestampMixin, Base):
         Index("ix_alarm_record_source_id", "source_id"),
         Index("ix_alarm_record_alarm_time", "alarm_time"),
         Index("ix_alarm_record_status", "status"),
+        Index("ix_alarm_record_event_id", "event_id", unique=True),
     )
 
     id: Mapped[int] = mapped_column(ID_TYPE, primary_key=True, autoincrement=True)
@@ -39,6 +40,11 @@ class AlarmRecord(TimestampMixin, Base):
         BigInteger,
         ForeignKey("video_source.id", ondelete="RESTRICT"),
         nullable=False,
+    )
+    event_id: Mapped[Optional[int]] = mapped_column(
+        BigInteger,
+        ForeignKey("detection_event.id", ondelete="RESTRICT"),
+        nullable=True,
     )
     event_key: Mapped[str] = mapped_column(
         String(150),

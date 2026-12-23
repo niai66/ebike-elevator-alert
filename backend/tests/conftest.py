@@ -14,12 +14,15 @@ from app.main import create_app
 from app.models import (  # noqa: F401
     AlarmHandleRecord,
     AlarmRecord,
+    DetectionEvent,
     DetectionRecord,
     DetectionTask,
     Device,
+    Elevator,
     SystemSetting,
     User,
     VideoSource,
+    WorkOrder,
 )
 
 
