@@ -29,11 +29,3 @@ export async function getDetectionTask(taskId) {
   const response = await client.get(`/detection/tasks/${taskId}`)
   return response.data
 }
-
-export async function listDetectionRecords(taskId, params) {
-  const response = await client.get(`/detection/tasks/${taskId}/records`, {
-    params,
-  })
-  return response.data
-}
-

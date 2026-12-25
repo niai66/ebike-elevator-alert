@@ -12,7 +12,7 @@ def test_visualizer_draws_detection_on_copy() -> None:
         detections=[
             Detection(
                 class_id=1,
-                class_name="motorcycle",
+                class_name="e-bike",
                 confidence=0.9,
                 bbox=BoundingBox(20, 30, 180, 210),
             )

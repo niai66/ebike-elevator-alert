@@ -15,11 +15,13 @@ class TimestampMixin:
         DateTime,
         nullable=False,
         default=utc_now,
+        comment="创建时间",
     )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime,
         nullable=False,
         default=utc_now,
         onupdate=utc_now,
+        comment="更新时间",
     )
 

@@ -33,13 +33,7 @@ const router = createRouter({
           path: 'video-sources',
           name: 'video-sources',
           component: () => import('../views/VideoSourcesView.vue'),
-          meta: { title: '视频源管理' },
-        },
-        {
-          path: 'devices',
-          name: 'devices',
-          component: () => import('../views/DevicesView.vue'),
-          meta: { title: '设备管理' },
+          meta: { title: '摄像头管理' },
         },
         {
           path: 'alarms',
@@ -48,22 +42,34 @@ const router = createRouter({
           meta: { title: '告警管理' },
         },
         {
+          path: 'work-orders',
+          name: 'work-orders',
+          component: () => import('../views/WorkOrdersView.vue'),
+          meta: { title: '物业工单' },
+        },
+        {
           path: 'history',
           name: 'history',
           component: () => import('../views/HistoryView.vue'),
           meta: { title: '历史记录' },
         },
         {
+          path: 'users',
+          name: 'users',
+          component: () => import('../views/UsersView.vue'),
+          meta: { title: '用户管理', adminOnly: true },
+        },
+        {
           path: 'roi',
           name: 'roi',
           component: () => import('../views/RoiConfigView.vue'),
-          meta: { title: 'ROI 配置' },
+          meta: { title: 'ROI 配置', adminOnly: true },
         },
         {
           path: 'settings',
           name: 'settings',
           component: () => import('../views/SettingsView.vue'),
-          meta: { title: '系统设置' },
+          meta: { title: '系统设置', adminOnly: true },
         },
       ],
     },
@@ -102,6 +108,9 @@ router.beforeEach(async (to) => {
         query: { redirect: to.fullPath },
       }
     }
+  }
+  if (to.meta.adminOnly && !auth.isAdmin) {
+    return { name: 'dashboard' }
   }
   return true
 })

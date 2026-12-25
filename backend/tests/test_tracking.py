@@ -63,7 +63,7 @@ def test_bytetrack_adapter_normalizes_tracker_output() -> None:
     )
     detection = Detection(
         class_id=1,
-        class_name="motorcycle",
+        class_name="e-bike",
         confidence=0.9,
         bbox=BoundingBox(10, 20, 80, 120),
     )
@@ -73,7 +73,7 @@ def test_bytetrack_adapter_normalizes_tracker_output() -> None:
     assert fake_tracker.updated is True
     assert len(tracks) == 1
     assert tracks[0].track_id == 7
-    assert tracks[0].class_name == "motorcycle"
+    assert tracks[0].class_name == "e-bike"
     assert tracks[0].bbox.x2 == 80
 
 
@@ -83,7 +83,7 @@ def test_bytetrack_adapter_exposes_lost_tracks_for_display() -> None:
     )
     detection = Detection(
         class_id=1,
-        class_name="motorcycle",
+        class_name="e-bike",
         confidence=0.9,
         bbox=BoundingBox(10, 20, 80, 120),
     )
@@ -95,7 +95,7 @@ def test_bytetrack_adapter_exposes_lost_tracks_for_display() -> None:
     assert {track.track_id for track in display} == {7, 9}
     lost = next(track for track in display if track.track_id == 9)
     assert lost.is_lost is True
-    assert lost.class_name == "motorcycle"
+    assert lost.class_name == "e-bike"
 
 
 def test_class_aware_tracker_keeps_vehicle_and_person_ids_separate() -> None:
@@ -104,7 +104,7 @@ def test_class_aware_tracker_keeps_vehicle_and_person_ids_separate() -> None:
     )
     vehicle = Detection(
         class_id=1,
-        class_name="motorcycle",
+        class_name="e-bike",
         confidence=0.9,
         bbox=BoundingBox(10, 20, 80, 120),
     )
@@ -117,8 +117,8 @@ def test_class_aware_tracker_keeps_vehicle_and_person_ids_separate() -> None:
 
     tracks = adapter.update([vehicle, person])
 
-    assert {track.class_name for track in tracks} == {"motorcycle", "person"}
+    assert {track.class_name for track in tracks} == {"e-bike", "person"}
     ids_by_class = {track.class_name: track.track_id for track in tracks}
-    assert ids_by_class["motorcycle"] == 11
+    assert ids_by_class["e-bike"] == 11
     assert ids_by_class["person"] == 1_000_012
 

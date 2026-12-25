@@ -5,5 +5,5 @@ test: D:\electric-bike-detection\docs\data\test\images
 nc: 3
 names:
 - bicycle
-- motorcycle
+- e-bike
 - person

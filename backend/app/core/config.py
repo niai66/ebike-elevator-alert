@@ -4,6 +4,7 @@ from typing import Literal
 from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from app.ai.class_names import normalize_class_name
 from app.core.runtime import PROJECT_ROOT
 
 
@@ -26,16 +27,17 @@ class Settings(BaseSettings):
     access_token_expire_minutes: int = Field(default=120, ge=1, le=1440)
     yolo_model_path: str = "weights/elevator_yolov8n-best.pt"
     yolo_device: str = "0"
-    yolo_confidence: float = Field(default=0.50, ge=0.0, le=1.0)
+    yolo_confidence: float = Field(default=0.05, ge=0.0, le=1.0)
     yolo_iou: float = Field(default=0.45, ge=0.0, le=1.0)
     yolo_image_size: int = Field(default=640, ge=32, le=2048)
-    yolo_target_classes: str = "bicycle,motorcycle"
+    yolo_target_classes: str = "bicycle,e-bike"
     byte_track_high_threshold: float = Field(default=0.25, ge=0.0, le=1.0)
     byte_track_low_threshold: float = Field(default=0.10, ge=0.0, le=1.0)
     byte_track_new_track_threshold: float = Field(default=0.25, ge=0.0, le=1.0)
     byte_track_buffer: int = Field(default=30, ge=1)
     byte_track_match_threshold: float = Field(default=0.80, ge=0.0, le=1.0)
     violation_entry_frames: int = Field(default=5, ge=1)
+    violation_effective_frames: int = Field(default=10, ge=1)
     violation_exit_frames: int = Field(default=10, ge=1)
     violation_lost_grace_frames: int = Field(default=5, ge=1)
     alarm_cooldown_seconds: int = Field(default=15, ge=0, le=300)
@@ -43,7 +45,6 @@ class Settings(BaseSettings):
     max_upload_size_mb: int = Field(default=512, ge=1, le=10240)
     max_concurrent_detection_tasks: int = Field(default=1, ge=1, le=16)
     max_pending_detection_tasks: int = Field(default=10, ge=1, le=100)
-    detection_record_interval: int = Field(default=10, ge=1)
     worker_commit_interval_seconds: int = Field(default=5, ge=1)
     websocket_result_interval_ms: int = Field(default=500, ge=100)
     stream_ticket_expire_seconds: int = Field(default=60, ge=10, le=600)
@@ -68,7 +69,7 @@ class Settings(BaseSettings):
     @property
     def target_class_names(self) -> frozenset[str]:
         return frozenset(
-            class_name.strip()
+            normalize_class_name(class_name)
             for class_name in self.yolo_target_classes.split(",")
             if class_name.strip()
         )

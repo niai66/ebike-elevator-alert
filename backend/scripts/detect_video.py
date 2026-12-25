@@ -38,7 +38,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--classes",
         nargs="+",
-        help="仅保留指定类别，例如 bicycle motorcycle",
+        help="仅保留指定类别，例如 bicycle e-bike",
     )
     parser.add_argument("--frame-interval", type=int, default=1)
     parser.add_argument("--max-frames", type=int)

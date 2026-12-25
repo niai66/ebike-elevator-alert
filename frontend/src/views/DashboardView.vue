@@ -19,7 +19,7 @@ import ChartPanel from '../components/ChartPanel.vue'
 import PageHeader from '../components/PageHeader.vue'
 import StatusPill from '../components/StatusPill.vue'
 import { getErrorMessage } from '../utils/errors'
-import { formatDateTime } from '../utils/format'
+import { formatClassName, formatDateTime } from '../utils/format'
 import { statusLabel } from '../utils/status'
 
 const loading = ref(false)
@@ -63,10 +63,10 @@ const metrics = computed(() => [
 
 const trendOption = computed(() => ({
   animationDuration: 500,
-  color: ['#0d766e'],
+  color: ['#124f7f'],
   tooltip: {
     trigger: 'axis',
-    backgroundColor: '#142028',
+    backgroundColor: '#172126',
     borderWidth: 0,
     textStyle: { color: '#fff', fontSize: 12 },
   },
@@ -75,15 +75,15 @@ const trendOption = computed(() => ({
     type: 'category',
     data: trend.value.map((item) => item.date.slice(5)),
     boundaryGap: false,
-    axisLine: { lineStyle: { color: '#d5ddd9' } },
+    axisLine: { lineStyle: { color: '#c9d7e2' } },
     axisTick: { show: false },
-    axisLabel: { color: '#75858d', fontSize: 10 },
+    axisLabel: { color: '#687c8d', fontSize: 11 },
   },
   yAxis: {
     type: 'value',
     minInterval: 1,
-    splitLine: { lineStyle: { color: '#edf1ef' } },
-    axisLabel: { color: '#75858d', fontSize: 10 },
+    splitLine: { lineStyle: { color: '#e9f0f5' } },
+    axisLabel: { color: '#687c8d', fontSize: 11 },
   },
   series: [
     {
@@ -92,7 +92,7 @@ const trendOption = computed(() => ({
       smooth: 0.25,
       symbolSize: 6,
       lineStyle: { width: 2 },
-      areaStyle: { color: 'rgba(13, 118, 110, 0.08)' },
+      areaStyle: { color: 'rgba(18, 79, 127, 0.12)' },
       data: trend.value.map((item) => item.count),
     },
   ],
@@ -102,11 +102,11 @@ const rankingOption = computed(() => {
   const rows = [...ranking.value].reverse()
   return {
     animationDuration: 500,
-    color: ['#c9632f'],
+    color: ['#d6532f'],
     tooltip: {
       trigger: 'axis',
       axisPointer: { type: 'shadow' },
-      backgroundColor: '#142028',
+      backgroundColor: '#172126',
       borderWidth: 0,
       textStyle: { color: '#fff', fontSize: 12 },
     },
@@ -114,15 +114,15 @@ const rankingOption = computed(() => {
     xAxis: {
       type: 'value',
       minInterval: 1,
-      splitLine: { lineStyle: { color: '#edf1ef' } },
-      axisLabel: { color: '#75858d', fontSize: 10 },
+      splitLine: { lineStyle: { color: '#edf1f4' } },
+      axisLabel: { color: '#6d7b83', fontSize: 11 },
     },
     yAxis: {
       type: 'category',
       data: rows.map((item) => item.device_name),
       axisLine: { show: false },
       axisTick: { show: false },
-      axisLabel: { color: '#566872', fontSize: 11, width: 110, overflow: 'truncate' },
+      axisLabel: { color: '#526169', fontSize: 11, width: 110, overflow: 'truncate' },
     },
     series: [
       {
@@ -137,10 +137,10 @@ const rankingOption = computed(() => {
 
 const statusOption = computed(() => ({
   animationDuration: 500,
-  color: ['#a87417', '#26856c', '#75858d'],
+  color: ['#d6532f', '#146b5a', '#7a888f'],
   tooltip: {
     trigger: 'item',
-    backgroundColor: '#142028',
+    backgroundColor: '#172126',
     borderWidth: 0,
     textStyle: { color: '#fff', fontSize: 12 },
   },
@@ -148,7 +148,7 @@ const statusOption = computed(() => ({
     orient: 'vertical',
     right: 0,
     top: 'center',
-    textStyle: { color: '#566872', fontSize: 11 },
+    textStyle: { color: '#526169', fontSize: 11 },
   },
   series: [
     {
@@ -306,12 +306,16 @@ onMounted(loadDashboard)
         </div>
         <div class="panel-body recent-body">
           <el-table :data="recentAlarms" size="small">
-            <el-table-column prop="id" label="编号" width="72">
+            <el-table-column prop="id" label="告警编号" width="88">
               <template #default="{ row }">
-                <span class="mono">#{{ row.id }}</span>
+                <span class="mono">{{ row.id }}</span>
               </template>
             </el-table-column>
-            <el-table-column prop="class_name" label="目标" width="104" />
+            <el-table-column label="目标" width="104">
+              <template #default="{ row }">
+                {{ formatClassName(row.class_name) }}
+              </template>
+            </el-table-column>
             <el-table-column label="置信度" width="90">
               <template #default="{ row }">
                 {{ (Number(row.confidence) * 100).toFixed(1) }}%
@@ -350,10 +354,10 @@ onMounted(loadDashboard)
 
 .metric-card {
   display: flex;
-  min-height: 132px;
+  min-height: 112px;
   align-items: flex-start;
   gap: 15px;
-  padding: 20px;
+  padding: 18px;
   border: 1px solid var(--line-200);
   border-radius: 8px;
   background: var(--panel);
@@ -367,7 +371,7 @@ onMounted(loadDashboard)
   flex: 0 0 38px;
   place-items: center;
   border-radius: 6px;
-  background: #edf1ef;
+  background: var(--surface-100);
   color: var(--ink-700);
   font-size: 18px;
 }
@@ -378,13 +382,13 @@ onMounted(loadDashboard)
 }
 
 .metric-card.teal .metric-icon {
-  background: var(--teal-100);
-  color: var(--teal-700);
+  background: var(--green-100);
+  color: var(--green-700);
 }
 
 .metric-card.blue .metric-icon {
-  background: #e2edf2;
-  color: var(--blue-600);
+  background: var(--blue-100);
+  color: var(--blue-700);
 }
 
 .metric-copy {
@@ -402,15 +406,15 @@ onMounted(loadDashboard)
   margin-top: 4px;
   color: var(--ink-900);
   font-family: var(--font-display);
-  font-size: 32px;
-  font-weight: 650;
+  font-size: 30px;
+  font-weight: 700;
   line-height: 1;
 }
 
 .metric-copy small {
   margin-top: 11px;
   color: var(--ink-500);
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.4;
 }
 

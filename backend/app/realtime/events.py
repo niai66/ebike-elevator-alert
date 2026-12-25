@@ -43,11 +43,12 @@ class WebSocketEventBus:
             if not task_subscribers:
                 self._subscribers.pop(task_id, None)
 
-    def publish(self, task_id: int, message: dict[str, Any]) -> None:
+    def publish(self, task_id: int, message: dict[str, Any]) -> int:
         with self._lock:
             subscribers = list(
                 self._subscribers.get(task_id, {}).values()
             )
+        delivered = 0
         for subscriber in subscribers:
             try:
                 subscriber.loop.call_soon_threadsafe(
@@ -55,8 +56,10 @@ class WebSocketEventBus:
                     subscriber.queue,
                     message,
                 )
+                delivered += 1
             except RuntimeError:
                 continue
+        return delivered
 
     @staticmethod
     def _put_latest(queue: asyncio.Queue, message: dict[str, Any]) -> None:

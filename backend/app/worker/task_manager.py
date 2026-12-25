@@ -2,13 +2,16 @@ from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass
 import logging
 from threading import Event, Lock
+import time
 
+import numpy as np
 from sqlalchemy import update
 
 from app.ai.detector import YoloDetector, resolve_model_reference
 from app.core.config import Settings
 from app.db.session import get_session_factory
 from app.models.detection_task import DetectionTask
+from app.models.monitoring_point import MonitoringPoint
 from app.realtime.events import WebSocketEventBus
 from app.realtime.frames import FrameRegistry
 from app.services.file_storage import FileStorageService
@@ -52,6 +55,51 @@ class DetectionTaskManager:
         self._jobs: dict[int, _ManagedTask] = {}
         self._detector: YoloDetector | None = None
         self._detector_lock = Lock()
+        self._detector_warmed = False
+        self._warmup_elapsed_seconds: float | None = None
+
+    @property
+    def model_ready(self) -> bool:
+        with self._detector_lock:
+            return self._detector_warmed
+
+    def warm_up(self) -> float:
+        """Load the model and initialize the inference backend once."""
+        started = time.perf_counter()
+        with self._detector_lock:
+            if self._detector_warmed:
+                return self._warmup_elapsed_seconds or 0.0
+
+            model_reference = resolve_model_reference(
+                self.settings.yolo_model_path
+            )
+            logger.info(
+                "开始预热检测模型: model=%s device=%s image_size=%s",
+                model_reference,
+                self.settings.yolo_device,
+                self.settings.yolo_image_size,
+            )
+            detector = self._create_detector(
+                model_reference=model_reference,
+                device=self.settings.yolo_device,
+            )
+            warmup_frame = np.zeros(
+                (
+                    self.settings.yolo_image_size,
+                    self.settings.yolo_image_size,
+                    3,
+                ),
+                dtype=np.uint8,
+            )
+            detector.detect(warmup_frame)
+            self._detector_warmed = True
+            self._warmup_elapsed_seconds = time.perf_counter() - started
+
+        logger.info(
+            "检测模型预热完成: elapsed=%.3fs",
+            self._warmup_elapsed_seconds,
+        )
+        return self._warmup_elapsed_seconds
 
     def start_task(
         self,
@@ -117,6 +165,12 @@ class DetectionTaskManager:
                 )
             )
             session.commit()
+            session.execute(
+                update(MonitoringPoint)
+                .where(MonitoringPoint.source_type == "rtsp")
+                .values(status="offline", last_seen_time=None)
+            )
+            session.commit()
             return int(result.rowcount or 0)
         except Exception:
             session.rollback()
@@ -175,14 +229,27 @@ class DetectionTaskManager:
                 model_reference = resolve_model_reference(
                     config.model_path
                 )
-                self._detector = YoloDetector(
+                self._create_detector(
                     model_reference,
-                    confidence=self.settings.yolo_confidence,
-                    iou=self.settings.yolo_iou,
-                    image_size=self.settings.yolo_image_size,
                     device=config.device,
                 )
             return self._detector
+
+    def _create_detector(
+        self,
+        model_reference: str,
+        *,
+        device: str,
+    ) -> YoloDetector:
+        if self._detector is None:
+            self._detector = YoloDetector(
+                model_reference,
+                confidence=self.settings.yolo_confidence,
+                iou=self.settings.yolo_iou,
+                image_size=self.settings.yolo_image_size,
+                device=device,
+            )
+        return self._detector
 
     def _set_database_status(
         self,

@@ -1,10 +1,14 @@
 from app.ai.roi import RoiRegion
 from app.ai.tracking import TrackedDetection
 from app.ai.types import BoundingBox
-from app.ai.violation import ViolationRuleConfig, ViolationStateMachine
+from app.ai.violation import (
+    EventAction,
+    ViolationRuleConfig,
+    ViolationStateMachine,
+)
 
 
-def test_new_track_id_is_suppressed_during_same_class_cooldown() -> None:
+def test_different_tracks_are_not_suppressed_by_class_cooldown() -> None:
     roi = RoiRegion.from_iterable(
         [[0.2, 0.2], [0.8, 0.2], [0.8, 0.8], [0.2, 0.8]]
     )
@@ -14,7 +18,7 @@ def test_new_track_id_is_suppressed_during_same_class_cooldown() -> None:
         config=ViolationRuleConfig(
             entry_frames=1,
             exit_frames=1,
-            lost_grace_frames=1,
+            lost_grace_frames=5,
             alarm_cooldown_ms=10_000,
         ),
     )
@@ -23,7 +27,7 @@ def test_new_track_id_is_suppressed_during_same_class_cooldown() -> None:
         return TrackedDetection(
             track_id=track_id,
             class_id=1,
-            class_name="motorcycle",
+            class_name="e-bike",
             confidence=0.8,
             bbox=BoundingBox(40, 40, 60, 60),
         )
@@ -35,7 +39,7 @@ def test_new_track_id_is_suppressed_during_same_class_cooldown() -> None:
         frame_index=1,
         video_time_ms=0,
     )
-    duplicate = machine.update(
+    second = machine.update(
         [track(2)],
         frame_width=100,
         frame_height=100,
@@ -43,6 +47,13 @@ def test_new_track_id_is_suppressed_during_same_class_cooldown() -> None:
         video_time_ms=1_000,
     )
 
-    assert len(first) == 1
-    assert duplicate == []
-
+    assert [event.action for event in first] == [
+        EventAction.STARTED,
+        EventAction.CONFIRMED,
+    ]
+    assert [event.action for event in second] == [
+        EventAction.STARTED,
+        EventAction.CONFIRMED,
+    ]
+    assert first[0].event_key == "cooldown-test:1:0"
+    assert second[0].event_key == "cooldown-test:2:0"

@@ -15,12 +15,13 @@ from app.api.deps import (
 from app.core.config import Settings, get_settings
 from app.core.exceptions import AppError
 from app.db.session import get_db
-from app.models.enums import DetectionTaskStatus
+from app.models.enums import (
+    DetectionTaskStatus,
+)
 from app.models.user import User
 from app.realtime.tickets import StreamTicketStore
 from app.schemas.common import ApiResponse, PageData
 from app.schemas.detection import (
-    DetectionRecordRead,
     DetectionTaskRead,
     DetectionTaskStatusData,
     StartDetectionRequest,
@@ -92,6 +93,11 @@ def get_task_status(
     user: Annotated[User, Depends(get_current_user)],
     manager: Annotated[DetectionTaskManager, Depends(get_task_manager)],
 ) -> ApiResponse[DetectionTaskStatusData]:
+    detection_service.get_detection_task(
+        db,
+        task_id,
+        owner_id=None if user.role == "admin" else user.id,
+    )
     data = task_service.get_task_status_data(
         db,
         task_id,
@@ -114,7 +120,11 @@ def create_stream_ticket(
         Depends(get_stream_ticket_store),
     ],
 ) -> ApiResponse[StreamTicketData]:
-    detection_service.get_detection_task(db, task_id)
+    detection_service.get_detection_task(
+        db,
+        task_id,
+        owner_id=None if user.role == "admin" else user.id,
+    )
     if not manager.is_active(task_id):
         raise AppError("检测任务当前未运行", status_code=409)
     ticket, expires_in = ticket_store.issue(
@@ -144,6 +154,7 @@ def list_detection_tasks(
         page_size=page_params.page_size,
         status=status,
         source_id=source_id,
+        owner_id=None if user.role == "admin" else user.id,
     )
     return ApiResponse(
         data=PageData[DetectionTaskRead](
@@ -164,39 +175,9 @@ def get_detection_task(
     db: Annotated[Session, Depends(get_db)],
     user: Annotated[User, Depends(get_current_user)],
 ) -> ApiResponse[DetectionTaskRead]:
-    task = detection_service.get_detection_task(db, task_id)
-    return ApiResponse(data=DetectionTaskRead.model_validate(task))
-
-
-@router.get(
-    "/tasks/{task_id}/records",
-    response_model=ApiResponse[PageData[DetectionRecordRead]],
-)
-def list_detection_records(
-    task_id: int,
-    db: Annotated[Session, Depends(get_db)],
-    user: Annotated[User, Depends(get_current_user)],
-    page_params: Annotated[PageParams, Depends(pagination)],
-    class_name: str | None = Query(default=None, max_length=50),
-    track_id: int | None = Query(default=None, ge=1),
-) -> ApiResponse[PageData[DetectionRecordRead]]:
-    items, total = detection_service.list_detection_records(
+    task = detection_service.get_detection_task(
         db,
-        task_id=task_id,
-        page=page_params.page,
-        page_size=page_params.page_size,
-        class_name=class_name,
-        track_id=track_id,
+        task_id,
+        owner_id=None if user.role == "admin" else user.id,
     )
-    return ApiResponse(
-        data=PageData[DetectionRecordRead](
-            items=[
-                DetectionRecordRead.model_validate(item)
-                for item in items
-            ],
-            total=total,
-            page=page_params.page,
-            page_size=page_params.page_size,
-        )
-    )
-
+    return ApiResponse(data=DetectionTaskRead.model_validate(task))

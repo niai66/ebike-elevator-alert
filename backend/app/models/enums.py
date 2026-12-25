@@ -41,6 +41,42 @@ class DetectionTaskStatus(StrEnum):
 
 class AlarmStatus(StrEnum):
     PENDING = "pending"
+    IN_PROGRESS = "in_progress"
     PROCESSED = "processed"
     IGNORED = "ignored"
+
+
+class ElevatorStatus(StrEnum):
+    ACTIVE = "active"
+    INACTIVE = "inactive"
+    MAINTENANCE = "maintenance"
+
+
+class DetectionEventStatus(StrEnum):
+    PENDING = "pending"
+    CONFIRMED = "confirmed"
+    EFFECTIVE = "effective"
+    REVOKED = "revoked"
+    CANCELLED = "cancelled"
+    CLOSED = "closed"
+
+
+class DetectionEventDirection(StrEnum):
+    INBOUND = "inbound"
+    OUTBOUND = "outbound"
+    UNKNOWN = "unknown"
+
+
+class WorkOrderPriority(StrEnum):
+    LOW = "low"
+    NORMAL = "normal"
+    HIGH = "high"
+    URGENT = "urgent"
+
+
+class WorkOrderStatus(StrEnum):
+    PENDING = "pending"
+    IN_PROGRESS = "in_progress"
+    COMPLETED = "completed"
+    CANCELLED = "cancelled"
 

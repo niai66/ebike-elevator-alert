@@ -58,11 +58,16 @@ PUT /api/videos/{source_id}/roi
     [0.95, 0.90],
     [0.05, 0.90]
   ],
-  "min_overlap": 0.15
+  "min_overlap": 0.15,
+  "door_line": {
+    "start": [0.10, 0.82],
+    "end": [0.90, 0.82],
+    "margin": 0.015
+  }
 }
 ```
 
-没有 ROI 时任务启动返回 422。
+没有 ROI 时任务启动返回 422。`door_line` 可省略以兼容旧视频源；配置门线后启用门外、进入中、厢内、离开的跨线状态机。
 
 ## 4. 启动任务
 
@@ -78,7 +83,7 @@ POST /api/detection/start
   "iou": 0.45,
   "image_size": 640,
   "frame_interval": 1,
-  "target_classes": ["bicycle", "motorcycle"],
+  "target_classes": ["bicycle", "e-bike"],
   "entry_frames": 5,
   "exit_frames": 10,
   "lost_grace_frames": 5,
@@ -174,13 +179,15 @@ ws://127.0.0.1:8000/ws/detection/{task_id}
 
 ```json
 {
-  "type": "task_status | detection_result | alarm | error",
+  "type": "task_status | detection_result | detection_event | alarm | error",
   "version": 1,
   "task_id": 1,
   "timestamp": "2026-11-14T10:00:00Z",
   "data": {}
 }
 ```
+
+`detection_event` 消息的 `data.action` 为 `started`、`confirmed`、`cancelled` 或 `closed`。只有 `confirmed` 转换会继续生成 `alarm` 消息，并在告警数据中携带 `event_id`。
 
 检测结果推送按 `APP_WEBSOCKET_RESULT_INTERVAL_MS` 节流。告警消息只在数据库提交成功后发送。
 
@@ -203,6 +210,7 @@ uploads/alarms
 
 - 不按原始视频帧写 MySQL。
 - 检测记录按 `detection_record_interval` 抽样。
+- 事件只在 `started`、`confirmed`、`cancelled`、`closed` 状态变化时写 `detection_event`。
 - 任务进度按 `worker_commit_interval_seconds` 提交。
 - 告警确认后立即保存截图并提交告警事务。
 - WebSocket 推送失败不回滚已经落库的告警。

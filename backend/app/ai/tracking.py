@@ -214,7 +214,7 @@ class ByteTrackAdapter:
 class ClassAwareByteTrackAdapter:
     """Run separate ByteTrack instances for vehicles and people."""
 
-    VEHICLE_CLASSES = frozenset({"bicycle", "motorcycle"})
+    VEHICLE_CLASSES = frozenset({"bicycle", "e-bike"})
     PERSON_CLASSES = frozenset({"person"})
     PERSON_TRACK_OFFSET = 1_000_000
 

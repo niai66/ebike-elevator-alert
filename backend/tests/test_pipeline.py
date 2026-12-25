@@ -4,7 +4,11 @@ from app.ai.pipeline import DetectionPipeline
 from app.ai.roi import RoiRegion
 from app.ai.tracking import TrackedDetection
 from app.ai.types import BoundingBox, Detection, DetectionResult
-from app.ai.violation import ViolationRuleConfig, ViolationStateMachine
+from app.ai.violation import (
+    EventAction,
+    ViolationRuleConfig,
+    ViolationStateMachine,
+)
 
 
 class FakeDetector:
@@ -16,7 +20,7 @@ class FakeDetector:
             detections=[
                 Detection(
                     class_id=1,
-                    class_name="motorcycle",
+                    class_name="e-bike",
                     confidence=0.9,
                     bbox=BoundingBox(40, 40, 60, 60),
                 )
@@ -51,7 +55,7 @@ class HugeBoxDetector(FakeDetector):
             detections=[
                 Detection(
                     class_id=1,
-                    class_name="motorcycle",
+                    class_name="e-bike",
                     confidence=0.9,
                     bbox=BoundingBox(0, 0, 100, 100),
                 )
@@ -94,8 +98,12 @@ def test_pipeline_connects_detector_tracker_and_violation_state() -> None:
     )
 
     assert first.tracks[0].track_id == 3
-    assert first.events == []
-    assert len(second.events) == 1
+    assert [event.action for event in first.events] == [
+        EventAction.STARTED
+    ]
+    assert [event.action for event in second.events] == [
+        EventAction.CONFIRMED
+    ]
     assert second.events[0].event_key == "pipeline-test:3:0"
 
 

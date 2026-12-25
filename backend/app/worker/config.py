@@ -22,10 +22,11 @@ class WorkerRuntimeConfig:
     lost_grace_frames: int
     alarm_cooldown_seconds: int
     alarm_confidence_threshold: float
-    detection_record_interval: int
     db_commit_interval_seconds: int
     websocket_result_interval_ms: int
     alarm_jpeg_quality: int
+    detect_initial_inside: bool = False
+    effective_frames: int = 10
 
     def to_snapshot(self) -> dict[str, Any]:
         payload = asdict(self)

@@ -2,7 +2,12 @@
 
 from app.ai.detector import YoloDetector
 from app.ai.pipeline import DetectionPipeline
-from app.ai.roi import RoiRegion
+from app.ai.roi import (
+    DoorLineEvaluation,
+    DoorLineRegion,
+    DoorZone,
+    RoiRegion,
+)
 from app.ai.tracking import (
     ByteTrackAdapter,
     ClassAwareByteTrackAdapter,
@@ -10,6 +15,8 @@ from app.ai.tracking import (
 )
 from app.ai.types import BoundingBox, Detection, DetectionResult
 from app.ai.violation import (
+    CrossingDirection,
+    EventAction,
     ViolationEvent,
     ViolationRuleConfig,
     ViolationState,
@@ -23,6 +30,11 @@ __all__ = [
     "Detection",
     "DetectionPipeline",
     "DetectionResult",
+    "DoorLineEvaluation",
+    "DoorLineRegion",
+    "DoorZone",
+    "EventAction",
+    "CrossingDirection",
     "RoiRegion",
     "TrackedDetection",
     "ViolationEvent",

@@ -106,3 +106,14 @@ class DetectionPipeline:
         self.tracker.close()
         self.state_machine.reset()
 
+    def finish(
+        self,
+        *,
+        frame_index: int,
+        video_time_ms: float,
+    ) -> list[ViolationEvent]:
+        return self.state_machine.finish(
+            frame_index=frame_index,
+            video_time_ms=video_time_ms,
+        )
+

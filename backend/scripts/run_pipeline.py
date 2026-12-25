@@ -80,6 +80,12 @@ def parse_args() -> argparse.Namespace:
         type=float,
         default=settings.alarm_confidence_threshold,
     )
+    parser.add_argument(
+        "--detect-initial-inside",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="本地视频允许首个有效观测已经在轿厢内",
+    )
     parser.add_argument("--frame-interval", type=int, default=1)
     parser.add_argument("--max-frames", type=int)
     parser.add_argument("--summary-json", type=Path)
@@ -128,6 +134,7 @@ def main() -> None:
                 lost_grace_frames=args.lost_grace_frames,
                 alarm_cooldown_ms=args.alarm_cooldown_seconds * 1000,
                 min_alarm_confidence=args.alarm_confidence,
+                detect_initial_inside=args.detect_initial_inside,
             ),
         )
     except ValueError as exc:
@@ -136,6 +143,8 @@ def main() -> None:
 
     processed_frames = 0
     source_frames = 0
+    last_frame_index = -1
+    last_video_time_ms = 0.0
     all_events = []
     started_at = time.perf_counter()
 
@@ -181,6 +190,8 @@ def main() -> None:
                         frame_index=packet.frame_index,
                         video_time_ms=packet.video_time_ms,
                     )
+                    last_frame_index = packet.frame_index
+                    last_video_time_ms = packet.video_time_ms
                     annotated = visualizer.draw_tracked(
                         packet.frame,
                         result.tracks,
@@ -199,6 +210,13 @@ def main() -> None:
 
                     if args.max_frames and processed_frames >= args.max_frames:
                         break
+                if processed_frames:
+                    all_events.extend(
+                        pipeline.finish(
+                            frame_index=last_frame_index,
+                            video_time_ms=last_video_time_ms,
+                        )
+                    )
             finally:
                 writer.release()
                 pipeline.close()

@@ -22,6 +22,16 @@ from app.core.runtime import (  # noqa: E402
 )
 
 
+def _fraction(value: str) -> float:
+    try:
+        number = float(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("必须是 0 到 1 之间的小数") from exc
+    if not 0.0 <= number <= 1.0:
+        raise argparse.ArgumentTypeError("必须是 0 到 1 之间的小数")
+    return number
+
+
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="训练电梯两轮车 YOLOv8n 检测模型"
@@ -44,6 +54,24 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--workers", type=int, default=2)
     parser.add_argument("--patience", type=int, default=15)
     parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument(
+        "--hsv-h",
+        type=_fraction,
+        default=0.01,
+        help="HSV 色相扰动幅度，默认 0.01",
+    )
+    parser.add_argument(
+        "--hsv-s",
+        type=_fraction,
+        default=0.35,
+        help="HSV 饱和度扰动幅度，默认 0.35",
+    )
+    parser.add_argument(
+        "--hsv-v",
+        type=_fraction,
+        default=0.25,
+        help="HSV 明度扰动幅度，默认 0.25",
+    )
     parser.add_argument("--name", default="elevator_yolov8n")
     parser.add_argument(
         "--project",
@@ -82,6 +110,9 @@ def main() -> None:
         workers=args.workers,
         patience=args.patience,
         seed=args.seed,
+        hsv_h=args.hsv_h,
+        hsv_s=args.hsv_s,
+        hsv_v=args.hsv_v,
         project=str(args.project),
         name=args.name,
         exist_ok=True,

@@ -19,14 +19,27 @@ export async function getVideoSource(id) {
   return response.data
 }
 
-export async function uploadVideo({ file, name, onUploadProgress }) {
+export async function createVideoSource(payload) {
+  const response = await client.post('/videos', payload)
+  return response.data
+}
+
+export async function uploadVideo({ file, name, buildingName, elevatorName, location, onUploadProgress }) {
   const formData = new FormData()
   formData.append('file', file)
   if (name?.trim()) formData.append('name', name.trim())
+  if (buildingName?.trim()) formData.append('building_name', buildingName.trim())
+  if (elevatorName?.trim()) formData.append('elevator_name', elevatorName.trim())
+  if (location?.trim()) formData.append('location', location.trim())
   const response = await client.post('/videos/upload', formData, {
     onUploadProgress,
     timeout: 120000,
   })
+  return response.data
+}
+
+export async function updateVideoSource(id, payload) {
+  const response = await client.put(`/videos/${id}`, payload)
   return response.data
 }
 

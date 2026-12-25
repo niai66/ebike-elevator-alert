@@ -6,6 +6,6 @@ test: test/images
 nc: 3
 names:
   - bicycle
-  - motorcycle
+  - e-bike
   - person
 

@@ -27,7 +27,7 @@ def create_dataset(root: Path) -> Path:
                 "val": "val/images",
                 "test": "test/images",
                 "nc": 3,
-                "names": ["bicycle", "motorcycle", "person"],
+                "names": ["bicycle", "e-bike", "person"],
             },
             allow_unicode=True,
             sort_keys=False,
@@ -46,7 +46,7 @@ def test_load_yolo_dataset_summarizes_classes(tmp_path: Path) -> None:
     assert summary.total_boxes == 6
     assert summary.class_counts == {
         "bicycle": 0,
-        "motorcycle": 3,
+        "e-bike": 3,
         "person": 3,
     }
     assert summary.image_counts == {"train": 1, "val": 1, "test": 1}

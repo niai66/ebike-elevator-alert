@@ -3,6 +3,8 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.ai.class_names import normalize_class_name
+
 
 class DetectionTaskRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -23,22 +25,6 @@ class DetectionTaskRead(BaseModel):
     updated_at: datetime
 
 
-class DetectionRecordRead(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
-    id: int
-    task_id: int
-    frame_index: int
-    video_time_ms: float
-    track_id: int | None
-    class_name: str
-    confidence: float
-    bbox: dict[str, Any]
-    in_roi: bool
-    violation_state: str | None
-    created_at: datetime
-
-
 class StartDetectionRequest(BaseModel):
     source_id: int = Field(ge=1)
     task_name: str | None = Field(default=None, max_length=100)
@@ -50,7 +36,7 @@ class StartDetectionRequest(BaseModel):
     entry_frames: int | None = Field(default=None, ge=1)
     exit_frames: int | None = Field(default=None, ge=1)
     lost_grace_frames: int | None = Field(default=None, ge=1)
-    detection_record_interval: int | None = Field(default=None, ge=1)
+    detect_initial_inside: bool | None = None
 
     @field_validator("target_classes")
     @classmethod
@@ -61,7 +47,11 @@ class StartDetectionRequest(BaseModel):
         if value is None:
             return None
         normalized = list(
-            dict.fromkeys(name.strip() for name in value if name.strip())
+            dict.fromkeys(
+                normalize_class_name(name)
+                for name in value
+                if name.strip()
+            )
         )
         if not normalized:
             raise ValueError("target_classes 不能包含空类别")

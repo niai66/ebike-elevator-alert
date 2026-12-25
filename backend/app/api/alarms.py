@@ -3,6 +3,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import FileResponse
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.deps import (
@@ -14,10 +15,12 @@ from app.api.deps import (
 from app.core.exceptions import AppError
 from app.db.session import get_db
 from app.models.enums import AlarmStatus
+from app.models.entry_event import EntryEvent
 from app.models.user import User
 from app.schemas.alarm import (
     AlarmDetailData,
-    AlarmHandleRead,
+    AlarmEntryEventRead,
+    AlarmLogRead,
     AlarmRead,
     AlarmStatusUpdate,
 )
@@ -47,10 +50,23 @@ def list_alarms(
         source_id=source_id,
         start_time=start_time,
         end_time=end_time,
+        owner_id=None if user.role == "admin" else user.id,
+    )
+    latest_handlers = alarm_service.get_latest_alarm_handlers(
+        db,
+        [item.id for item in items],
     )
     return ApiResponse(
         data=PageData[AlarmRead](
-            items=[AlarmRead.model_validate(item) for item in items],
+            items=[
+                AlarmRead.model_validate(item).model_copy(
+                    update={
+                        "handler_name": latest_handlers.get(item.id, (None, None))[0],
+                        "handled_time": latest_handlers.get(item.id, (None, None))[1],
+                    }
+                )
+                for item in items
+            ],
             total=total,
             page=page_params.page,
             page_size=page_params.page_size,
@@ -64,13 +80,37 @@ def get_alarm(
     db: Annotated[Session, Depends(get_db)],
     user: Annotated[User, Depends(get_current_user)],
 ) -> ApiResponse[AlarmDetailData]:
-    alarm = alarm_service.get_alarm(db, alarm_id)
+    alarm = alarm_service.get_alarm(
+        db,
+        alarm_id,
+        owner_id=None if user.role == "admin" else user.id,
+    )
     handles = alarm_service.get_alarm_handle_records(db, alarm_id)
+    user_ids = {item.user_id for item in handles if item.user_id is not None}
+    operator_names = (
+        dict(
+            db.execute(
+                select(User.id, User.username).where(User.id.in_(user_ids))
+            ).all()
+        )
+        if user_ids
+        else {}
+    )
+    entry_event = db.get(EntryEvent, alarm.entry_event_id)
     return ApiResponse(
         data=AlarmDetailData(
             alarm=AlarmRead.model_validate(alarm),
+            entry_event=(
+                AlarmEntryEventRead.model_validate(entry_event)
+                if entry_event is not None
+                else None
+            ),
             handle_records=[
-                AlarmHandleRead.model_validate(item)
+                AlarmLogRead.model_validate(item).model_copy(
+                    update={
+                        "operator_name": operator_names.get(item.user_id),
+                    }
+                )
                 for item in handles
             ],
         )
@@ -89,6 +129,7 @@ def update_alarm_status(
         alarm_id,
         payload,
         user=user,
+        owner_id=None if user.role == "admin" else user.id,
     )
     return ApiResponse(data=AlarmRead.model_validate(alarm))
 
@@ -100,7 +141,11 @@ def get_alarm_image(
     user: Annotated[User, Depends(get_current_user)],
     storage: Annotated[FileStorageService, Depends(get_file_storage)],
 ) -> FileResponse:
-    alarm = alarm_service.get_alarm(db, alarm_id)
+    alarm = alarm_service.get_alarm(
+        db,
+        alarm_id,
+        owner_id=None if user.role == "admin" else user.id,
+    )
     if not alarm.image_path:
         raise AppError("该告警没有截图", status_code=404)
     try:

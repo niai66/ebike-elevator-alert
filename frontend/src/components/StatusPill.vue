@@ -8,13 +8,27 @@ const props = defineProps({
     type: String,
     default: '',
   },
+  label: {
+    type: String,
+    default: '',
+  },
+  tone: {
+    type: String,
+    default: '',
+  },
 })
 
-const label = computed(() => statusLabel(props.value))
-const tone = computed(() => statusTone(props.value))
+const resolvedLabel = computed(
+  () => props.label || statusLabel(props.value),
+)
+const resolvedTone = computed(
+  () => props.tone || statusTone(props.value),
+)
 </script>
 
 <template>
-  <el-tag :type="tone" effect="light" size="small">{{ label }}</el-tag>
+  <el-tag :type="resolvedTone" effect="light" size="small">
+    {{ resolvedLabel }}
+  </el-tag>
 </template>
 

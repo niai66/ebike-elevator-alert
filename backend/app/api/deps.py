@@ -11,6 +11,7 @@ from app.db.session import get_db
 from app.models.user import User
 from app.services.file_storage import FileStorageService
 from app.realtime.tickets import StreamTicketStore
+from app.realtime.notifications import NotificationEventBus
 from app.worker.task_manager import DetectionTaskManager
 from app.services.auth_service import get_user_from_token
 
@@ -45,6 +46,10 @@ def get_task_manager(request: Request) -> DetectionTaskManager:
 
 def get_stream_ticket_store(request: Request) -> StreamTicketStore:
     return request.app.state.stream_ticket_store
+
+
+def get_notification_bus(request: Request) -> NotificationEventBus:
+    return request.app.state.notification_bus
 
 
 def get_current_user(

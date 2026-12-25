@@ -13,15 +13,15 @@ from app.schemas.settings import (
 
 
 SETTING_DESCRIPTIONS = {
-    "yolo_confidence": "YOLO 默认置信度阈值",
+    "yolo_confidence": "YOLO 候选框置信度阈值，需低于跟踪高分阈值",
     "yolo_iou": "YOLO 默认 IoU 阈值",
     "frame_interval": "默认检测抽帧间隔",
     "violation_entry_frames": "违规进入确认帧数",
+    "violation_effective_frames": "告警生效观察帧数",
     "violation_exit_frames": "违规离开确认帧数",
     "violation_lost_grace_frames": "跟踪丢失宽限帧数",
     "alarm_confidence_threshold": "生成告警所需最低置信度",
-    "alarm_cooldown_seconds": "同类目标告警冷却时间",
-    "detection_record_interval": "检测记录抽样间隔",
+    "alarm_cooldown_seconds": "语音播报冷却时间预留值，不抑制事件和告警记录",
     "websocket_result_interval_ms": "检测结果 WebSocket 推送间隔",
 }
 
@@ -91,11 +91,11 @@ def _default_values() -> dict[str, Any]:
         "yolo_iou": settings.yolo_iou,
         "frame_interval": 1,
         "violation_entry_frames": settings.violation_entry_frames,
+        "violation_effective_frames": settings.violation_effective_frames,
         "violation_exit_frames": settings.violation_exit_frames,
         "violation_lost_grace_frames": settings.violation_lost_grace_frames,
         "alarm_confidence_threshold": settings.alarm_confidence_threshold,
         "alarm_cooldown_seconds": settings.alarm_cooldown_seconds,
-        "detection_record_interval": settings.detection_record_interval,
         "websocket_result_interval_ms": settings.websocket_result_interval_ms,
     }
 

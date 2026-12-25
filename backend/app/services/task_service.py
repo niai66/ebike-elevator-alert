@@ -25,8 +25,14 @@ def create_detection_task(
     source = db.get(VideoSource, payload.source_id)
     if source is None:
         raise AppError("视频源不存在", status_code=404)
-    if source.source_type != "file" or not source.storage_path:
-        raise AppError("当前仅支持本地文件视频任务", status_code=422)
+    if source.source_type == "file" and not source.storage_path:
+        raise AppError("本地视频源缺少文件路径", status_code=422)
+    if source.source_type == "rtsp" and not source.source_uri:
+        raise AppError("RTSP 监控设备缺少连接地址", status_code=422)
+    if source.source_type not in {"file", "rtsp"}:
+        raise AppError("当前不支持该视频源类型", status_code=422)
+    if not source.enabled:
+        raise AppError("监控点位尚未启用", status_code=422)
     if not source.roi_config:
         raise AppError("请先为视频源配置 ROI", status_code=422)
 
@@ -47,7 +53,8 @@ def create_detection_task(
 
     try:
         RoiRegion.from_dict(source.roi_config)
-        storage.resolve_video_path(source.storage_path)
+        if source.source_type == "file":
+            storage.resolve_video_path(source.storage_path)
         model_path = resolve_model_reference(settings.yolo_model_path)
     except (RoiValidationError, FileStorageError, DetectorError) as exc:
         raise AppError(str(exc), status_code=422) from exc
@@ -98,17 +105,17 @@ def create_detection_task(
         alarm_confidence_threshold=(
             system_settings.alarm_confidence_threshold
         ),
-        detection_record_interval=(
-            _coalesce(
-                payload.detection_record_interval,
-                system_settings.detection_record_interval,
-            )
-        ),
         db_commit_interval_seconds=settings.worker_commit_interval_seconds,
         websocket_result_interval_ms=(
             system_settings.websocket_result_interval_ms
         ),
         alarm_jpeg_quality=settings.alarm_jpeg_quality,
+        detect_initial_inside=(
+            payload.detect_initial_inside
+            if payload.detect_initial_inside is not None
+            else source.source_type == "file"
+        ),
+        effective_frames=system_settings.violation_effective_frames,
     )
     task_name = (
         payload.task_name.strip()

@@ -19,11 +19,11 @@ const form = reactive({
   yolo_iou: 0.45,
   frame_interval: 1,
   violation_entry_frames: 5,
+  violation_effective_frames: 10,
   violation_exit_frames: 10,
   violation_lost_grace_frames: 5,
   alarm_confidence_threshold: 0.35,
   alarm_cooldown_seconds: 15,
-  detection_record_interval: 10,
   websocket_result_interval_ms: 500,
 })
 
@@ -48,11 +48,11 @@ async function save() {
         yolo_iou: form.yolo_iou,
         frame_interval: form.frame_interval,
         violation_entry_frames: form.violation_entry_frames,
+        violation_effective_frames: form.violation_effective_frames,
         violation_exit_frames: form.violation_exit_frames,
         violation_lost_grace_frames: form.violation_lost_grace_frames,
         alarm_confidence_threshold: form.alarm_confidence_threshold,
         alarm_cooldown_seconds: form.alarm_cooldown_seconds,
-        detection_record_interval: form.detection_record_interval,
         websocket_result_interval_ms: form.websocket_result_interval_ms,
       }),
     )
@@ -93,7 +93,6 @@ onMounted(load)
             <h2>模型检测参数</h2>
             <p class="panel-subtitle">作为新任务的初始配置，历史任务保留自己的配置快照。</p>
           </div>
-          <span class="group-code mono">YOLO</span>
         </div>
         <div class="panel-body">
           <el-form label-position="top" :disabled="!auth.isAdmin">
@@ -140,7 +139,6 @@ onMounted(load)
             <h2>违规确认规则</h2>
             <p class="panel-subtitle">帧数均按实际执行推理的帧计算。</p>
           </div>
-          <span class="group-code mono">ROI</span>
         </div>
         <div class="panel-body">
           <el-form label-position="top" :disabled="!auth.isAdmin">
@@ -162,6 +160,15 @@ onMounted(load)
                   controls-position="right"
                 />
                 <span class="field-note">连续离开后允许下一次告警。</span>
+              </el-form-item>
+              <el-form-item label="告警生效观察帧数">
+                <el-input-number
+                  v-model="form.violation_effective_frames"
+                  :min="1"
+                  :max="300"
+                  controls-position="right"
+                />
+                <span class="field-note">确认后继续停留达到该帧数，暂定告警才正式生效。</span>
               </el-form-item>
               <el-form-item label="跟踪丢失宽限">
                 <el-input-number
@@ -185,7 +192,7 @@ onMounted(load)
                   YOLO 可用较低阈值保持跟踪，但低于此值不会告警。
                 </span>
               </el-form-item>
-              <el-form-item label="同类告警冷却">
+              <el-form-item label="语音播报冷却（预留）">
                 <el-input-number
                   v-model="form.alarm_cooldown_seconds"
                   :min="0"
@@ -193,7 +200,9 @@ onMounted(load)
                   :step="1"
                   controls-position="right"
                 />
-                <span class="field-note">单位秒，抑制短时间内的重复 track ID 告警。</span>
+                <span class="field-note">
+                  单位秒。不同轨迹不再按类别互相抑制，该值预留给播报调度。
+                </span>
               </el-form-item>
             </div>
           </el-form>
@@ -206,20 +215,10 @@ onMounted(load)
             <h2>记录与推送</h2>
             <p class="panel-subtitle">控制数据库抽样频率和浏览器消息负载。</p>
           </div>
-          <span class="group-code mono">IO</span>
         </div>
         <div class="panel-body">
           <el-form label-position="top" :disabled="!auth.isAdmin">
             <div class="form-grid">
-              <el-form-item label="检测记录抽样间隔">
-                <el-input-number
-                  v-model="form.detection_record_interval"
-                  :min="1"
-                  :max="600"
-                  controls-position="right"
-                />
-                <span class="field-note">每隔多少个处理帧写入检测记录。</span>
-              </el-form-item>
               <el-form-item label="WebSocket 结果间隔">
                 <el-input-number
                   v-model="form.websocket_result_interval_ms"
@@ -269,8 +268,8 @@ onMounted(load)
   padding: 20px;
   border: 1px solid var(--line-200);
   border-radius: 8px;
-  background: #17242c;
-  color: #dce5e9;
+  background: var(--surface-50);
+  color: var(--ink-800);
 }
 
 .note-rule {
@@ -278,7 +277,7 @@ onMounted(load)
   width: 34px;
   height: 3px;
   margin-bottom: 18px;
-  background: var(--teal-600);
+  background: var(--blue-700);
 }
 
 .settings-note strong {
@@ -288,15 +287,14 @@ onMounted(load)
 
 .settings-note p {
   margin: 12px 0 0;
-  color: #93a4ad;
-  font-size: 11px;
+  color: var(--ink-600);
+  font-size: 12px;
   line-height: 1.75;
 }
 
 .group-code {
   color: var(--ink-500);
-  font-size: 10px;
-  letter-spacing: 0.12em;
+  font-size: 11px;
 }
 
 .form-grid {
@@ -309,7 +307,7 @@ onMounted(load)
   display: block;
   margin-top: 6px;
   color: var(--ink-500);
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.5;
 }
 

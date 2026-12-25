@@ -33,6 +33,9 @@ const sources = ref([])
 const selectedSourceId = ref(null)
 const points = ref([])
 const minOverlap = ref(0.15)
+const doorLine = ref(null)
+const doorLineMargin = ref(0.015)
+const drawMode = ref('roi')
 const previewUrl = ref('')
 const loadingSources = ref(false)
 const loadingRoi = ref(false)
@@ -42,18 +45,29 @@ const errorMessage = ref('')
 const selectedSource = computed(
   () => sources.value.find((item) => item.id === selectedSourceId.value) || null,
 )
+const hasEditableContent = computed(() =>
+  drawMode.value === 'door'
+    ? Boolean(doorLine.value?.start)
+    : points.value.length > 0,
+)
+const hasIncompleteDoorLine = computed(
+  () => Boolean(doorLine.value?.start) && !doorLine.value?.end,
+)
 const canSave = computed(
   () =>
     auth.isAdmin &&
     selectedSourceId.value &&
     points.value.length >= 3 &&
+    !hasIncompleteDoorLine.value &&
     !saving.value,
 )
 
 async function loadSources() {
   loadingSources.value = true
   try {
-    sources.value = await listAllVideoSources({ source_type: 'file' })
+    sources.value = (await listAllVideoSources()).filter((source) =>
+      ['file', 'rtsp'].includes(source.source_type),
+    )
     const requested = Number(route.query.sourceId)
     selectedSourceId.value =
       sources.value.find((item) => item.id === requested)?.id ||
@@ -74,6 +88,8 @@ function revokePreview() {
 async function loadSourceData() {
   revokePreview()
   points.value = []
+  doorLine.value = null
+  doorLineMargin.value = 0.015
   errorMessage.value = ''
   if (!selectedSourceId.value) return
   loadingRoi.value = true
@@ -85,6 +101,14 @@ async function loadSourceData() {
   if (results[0].status === 'fulfilled' && results[0].value) {
     points.value = results[0].value.points.map(([x, y]) => [x, y])
     minOverlap.value = results[0].value.min_overlap ?? 0.15
+    doorLine.value = results[0].value.door_line
+      ? {
+          start: [...results[0].value.door_line.start],
+          end: [...results[0].value.door_line.end],
+          margin: results[0].value.door_line.margin ?? 0.015,
+        }
+      : null
+    doorLineMargin.value = doorLine.value?.margin ?? 0.015
   } else if (results[0].status === 'rejected') {
     errorMessage.value = getErrorMessage(results[0].reason, '加载 ROI 失败')
   }
@@ -101,12 +125,27 @@ function updatePoints(value) {
   points.value = value
 }
 
+function updateDoorLine(value) {
+  doorLine.value = value
+}
+
 function undoPoint() {
+  if (drawMode.value === 'door') {
+    if (!doorLine.value?.start) return
+    doorLine.value = doorLine.value.end
+      ? { ...doorLine.value, end: null }
+      : null
+    return
+  }
   points.value = points.value.slice(0, -1)
 }
 
 function clearPoints() {
-  points.value = []
+  if (drawMode.value === 'door') {
+    doorLine.value = null
+  } else {
+    points.value = []
+  }
 }
 
 async function save() {
@@ -116,6 +155,14 @@ async function save() {
     await saveRoi(selectedSourceId.value, {
       points: points.value,
       min_overlap: minOverlap.value,
+      door_line:
+        doorLine.value?.start && doorLine.value?.end
+          ? {
+              start: doorLine.value.start,
+              end: doorLine.value.end,
+              margin: doorLineMargin.value,
+            }
+          : null,
     })
     ElMessage.success('ROI 已保存')
   } catch (error) {
@@ -135,7 +182,7 @@ onBeforeUnmount(revokePreview)
     <PageHeader
       eyebrow="Cabin Geometry"
       title="ROI 配置"
-      description="在真实视频画面上绘制电梯轿厢多边形，坐标按画面宽高归一化保存。"
+      description="在真实视频画面上标定轿厢多边形和电梯门线，所有坐标按画面宽高归一化保存。"
     >
       <el-button :icon="Refresh" :loading="loadingSources" @click="loadSources">
         刷新视频源
@@ -180,16 +227,20 @@ onBeforeUnmount(revokePreview)
             </el-select>
           </div>
           <div class="canvas-actions">
+            <el-radio-group v-model="drawMode" size="small">
+              <el-radio-button value="roi">轿厢 ROI</el-radio-button>
+              <el-radio-button value="door">电梯门线</el-radio-button>
+            </el-radio-group>
             <el-button
               :icon="RefreshLeft"
-              :disabled="!points.length"
+              :disabled="!hasEditableContent"
               @click="undoPoint"
             >
               撤销
             </el-button>
             <el-button
               :icon="Delete"
-              :disabled="!points.length"
+              :disabled="!hasEditableContent"
               @click="clearPoints"
             >
               清空
@@ -201,8 +252,11 @@ onBeforeUnmount(revokePreview)
           <RoiCanvas
             :image-url="previewUrl"
             :points="points"
+            :door-line="doorLine"
+            :mode="drawMode"
             :disabled="!previewUrl"
             @update:points="updatePoints"
+            @update:door-line="updateDoorLine"
             @image-error="errorMessage = '无法读取视频预览帧'"
           />
           <span class="frame-corner top-left" />
@@ -227,6 +281,18 @@ onBeforeUnmount(revokePreview)
             <dd class="mono">{{ points.length }}</dd>
           </div>
           <div>
+            <dt>门线状态</dt>
+            <dd>
+              {{
+                doorLine?.start && doorLine?.end
+                  ? '已标定'
+                  : doorLine?.start
+                    ? '缺少终点'
+                    : '未标定'
+              }}
+            </dd>
+          </div>
+          <div>
             <dt>保存格式</dt>
             <dd>归一化多边形</dd>
           </div>
@@ -246,10 +312,21 @@ onBeforeUnmount(revokePreview)
               controls-position="right"
             />
           </el-form-item>
+          <el-form-item label="门线迟滞带">
+            <el-input-number
+              v-model="doorLineMargin"
+              :min="0"
+              :max="0.25"
+              :step="0.005"
+              :precision="3"
+              controls-position="right"
+            />
+          </el-form-item>
         </el-form>
         <div class="roi-legend">
           <span><i class="vertex" />顶点</span>
           <span><i class="region" />轿厢 ROI</span>
+          <span><i class="door-line" />电梯门线</span>
         </div>
         <p v-if="!auth.isAdmin" class="readonly-note">
           当前账号只能查看 ROI，保存操作需要管理员权限。
@@ -301,6 +378,8 @@ onBeforeUnmount(revokePreview)
 
 .canvas-actions {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
 }
 
@@ -316,7 +395,7 @@ onBeforeUnmount(revokePreview)
   position: absolute;
   width: 20px;
   height: 20px;
-  border-color: rgba(84, 185, 173, 0.75);
+  border-color: rgba(109, 147, 238, 0.8);
   pointer-events: none;
 }
 
@@ -434,14 +513,20 @@ onBeforeUnmount(revokePreview)
   height: 7px;
   border: 2px solid var(--teal-700);
   border-radius: 50%;
-  background: #fff;
+  background: var(--panel);
 }
 
 .roi-legend .region {
   width: 16px;
   height: 10px;
-  border: 1px solid var(--teal-600);
-  background: rgba(13, 118, 110, 0.16);
+  border: 1px solid var(--blue-600);
+  background: rgba(18, 79, 127, 0.18);
+}
+
+.roi-legend .door-line {
+  width: 18px;
+  height: 0;
+  border-top: 3px solid #f2a33a;
 }
 
 .readonly-note {

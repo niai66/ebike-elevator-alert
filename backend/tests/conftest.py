@@ -12,16 +12,14 @@ from app.db.base import Base
 from app.db.session import get_db
 from app.main import create_app
 from app.models import (  # noqa: F401
-    AlarmHandleRecord,
     AlarmRecord,
-    DetectionEvent,
-    DetectionRecord,
+    DeliveryOutbox,
     DetectionTask,
-    Device,
-    Elevator,
+    EntryEvent,
+    MonitoringPoint,
+    OperationLog,
     SystemSetting,
     User,
-    VideoSource,
     WorkOrder,
 )
 

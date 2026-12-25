@@ -6,6 +6,7 @@ import {
   MuteNotification,
   Refresh,
   VideoPause,
+  VideoCamera,
   VideoPlay,
   Warning,
 } from '@element-plus/icons-vue'
@@ -22,6 +23,7 @@ import { useRoute } from 'vue-router'
 import {
   createStreamTicket,
   getDetectionStatus,
+  listDetectionTasks,
   startDetection,
   stopDetection,
 } from '../api/detection'
@@ -31,7 +33,7 @@ import StatusPill from '../components/StatusPill.vue'
 import { useAlarmSound } from '../composables/useAlarmSound'
 import { useAuthStore } from '../stores/auth'
 import { getErrorMessage } from '../utils/errors'
-import { formatDateTime, formatTrackId } from '../utils/format'
+import { formatClassName, formatDateTime, formatTrackId } from '../utils/format'
 import { statusLabel } from '../utils/status'
 
 const route = useRoute()
@@ -41,7 +43,6 @@ const selectedSourceId = ref(null)
 const loadingSources = ref(false)
 const taskId = ref(null)
 const taskStatus = ref('')
-const taskProgress = ref(0)
 const taskError = ref('')
 const pageError = ref('')
 const starting = ref(false)
@@ -72,11 +73,27 @@ const busyStatuses = new Set(['queued', 'running', 'stopping'])
 const selectedSource = computed(
   () => sources.value.find((item) => item.id === selectedSourceId.value) || null,
 )
+const idleTitle = computed(() => {
+  if (!auth.isAdmin) return '暂无已授权查看的运行任务'
+  if (!selectedSource.value) return '请选择监控设备'
+  if (!selectedSource.value.enabled) return '设备配置已停用'
+  if (!selectedSource.value.roi_config) return '尚未配置 ROI'
+  return '设备已就绪，等待开始实时监控'
+})
+const selectedSourceMeta = computed(() => {
+  const source = selectedSource.value
+  if (!source) return ''
+  if (source.source_type === 'rtsp') {
+    return `RTSP · ${source.location || source.elevator_name || '实时视频流'}`
+  }
+  return `${source.fps || '—'} FPS · ${source.duration_seconds || '—'} 秒`
+})
 const hasTask = computed(() => Boolean(taskId.value))
 const taskActive = computed(() => busyStatuses.has(taskStatus.value))
 const canStart = computed(
   () =>
     auth.isAdmin &&
+    selectedSource.value?.enabled &&
     selectedSource.value?.roi_config &&
     !taskActive.value &&
     !starting.value,
@@ -87,15 +104,6 @@ const canStop = computed(
     taskId.value &&
     ['queued', 'running'].includes(taskStatus.value) &&
     !stopping.value,
-)
-const progressSegments = computed(() =>
-  Array.from({ length: 10 }, (_, index) => ({
-    label: `${10 - index}`,
-    active: taskProgress.value >= (index + 1) * 10,
-  })),
-)
-const latestFrame = computed(
-  () => detections.value[0]?.frame_index ?? null,
 )
 const activeTrackCount = computed(
   () => detections.value.filter((track) => !track.is_lost).length,
@@ -128,17 +136,39 @@ async function loadSources() {
   loadingSources.value = true
   pageError.value = ''
   try {
-    sources.value = await listAllVideoSources({ source_type: 'file' })
+    sources.value = await listAllVideoSources()
     const requested = Number(route.query.sourceId)
     const target =
       sources.value.find((item) => item.id === requested) ||
       sources.value.find((item) => item.id === selectedSourceId.value) ||
       sources.value[0]
     selectedSourceId.value = target?.id ?? null
+    await resumeActiveTask()
   } catch (error) {
     pageError.value = getErrorMessage(error, '无法加载视频源')
   } finally {
     loadingSources.value = false
+  }
+}
+
+async function resumeActiveTask() {
+  if (auth.isAdmin || taskActive.value) return
+  try {
+    const data = await listDetectionTasks({ page: 1, page_size: 10 })
+    const active = data.items.find((item) => busyStatuses.has(item.status))
+    if (!active) return
+    const ownedSource = sources.value.find(
+      (item) => item.id === active.source_id,
+    )
+    if (!ownedSource) return
+    selectedSourceId.value = ownedSource.id
+    taskId.value = active.id
+    taskStatus.value = active.status
+    connectWebSocket(active.id)
+    await loadStreamTicket(active.id)
+    startStatusPolling()
+  } catch (error) {
+    pageError.value = getErrorMessage(error, '无法接入正在运行的检测任务')
   }
 }
 
@@ -147,7 +177,6 @@ function selectSource(source) {
   selectedSourceId.value = source.id
   taskId.value = null
   taskStatus.value = ''
-  taskProgress.value = 0
   taskError.value = ''
   streamUrl.value = ''
   detections.value = []
@@ -164,7 +193,6 @@ async function startTask() {
   taskError.value = ''
   taskId.value = null
   taskStatus.value = ''
-  taskProgress.value = 0
   detections.value = []
   alarmEvents.value = []
   seenAlarmKeys.clear()
@@ -176,7 +204,6 @@ async function startTask() {
     })
     taskId.value = task.id
     taskStatus.value = task.status
-    taskProgress.value = task.progress || 0
     connectWebSocket(task.id)
     await loadStreamTicket(task.id)
     startStatusPolling()
@@ -194,7 +221,6 @@ async function stopTask() {
   try {
     const data = await stopDetection(taskId.value)
     taskStatus.value = data.status
-    taskProgress.value = data.progress
     clearAlarmPlayback()
     ElMessage.info('停止请求已提交')
   } catch (error) {
@@ -247,7 +273,6 @@ function connectWebSocket(id) {
     }
     if (message.type === 'task_status') {
       taskStatus.value = message.data?.status || taskStatus.value
-      taskProgress.value = message.data?.progress ?? taskProgress.value
       taskError.value = message.data?.error_message || taskError.value
       return
     }
@@ -339,7 +364,6 @@ function startStatusPolling() {
     try {
       const data = await getDetectionStatus(taskId.value)
       taskStatus.value = data.status
-      taskProgress.value = data.progress
       taskError.value = data.error_message || ''
       if (!data.active && terminalStatuses.has(data.status)) {
         clearInterval(statusTimer)
@@ -362,15 +386,17 @@ onBeforeUnmount(() => {
 <template>
   <div class="page-shell monitoring-page">
     <PageHeader
-      eyebrow="Live Operations"
+      eyebrow="RTSP Live Operations"
       title="实时监控"
-      description="启动本地视频检测任务，查看 MJPEG 标注画面、目标跟踪状态和实时告警。"
+      :description="auth.isAdmin
+        ? '从已登记的 RTSP 摄像头启动实时检测，集中查看标注画面、跟踪目标和进入电梯告警。'
+        : '只读查看本人设备正在运行的检测任务、跟踪目标和实时告警。'"
     >
       <el-button :icon="Refresh" :loading="loadingSources" @click="loadSources">
-        刷新视频源
+        {{ auth.isAdmin ? '刷新视频源' : '刷新运行状态' }}
       </el-button>
-      <RouterLink to="/video-sources">
-        <el-button>管理视频源</el-button>
+      <RouterLink v-if="auth.isAdmin" to="/video-sources">
+        <el-button :icon="VideoCamera">摄像头管理</el-button>
       </RouterLink>
     </PageHeader>
 
@@ -378,6 +404,14 @@ onBeforeUnmount(() => {
       v-if="pageError"
       :title="pageError"
       type="error"
+      show-icon
+      :closable="false"
+      class="monitor-alert"
+    />
+    <el-alert
+      v-if="auth.isAdmin && !pageError"
+      title="RTSP 摄像头需要先通过 MediaMTX 等流媒体服务发布，并在 ROI 配置中完成区域标定后才能开始实时监控。"
+      type="info"
       show-icon
       :closable="false"
       class="monitor-alert"
@@ -395,7 +429,7 @@ onBeforeUnmount(() => {
       <aside class="source-rail panel">
         <div class="rail-heading">
           <div>
-            <span>视频源</span>
+            <span>监控设备</span>
             <strong>{{ sources.length }}</strong>
           </div>
           <el-icon><Connection /></el-icon>
@@ -415,7 +449,10 @@ onBeforeUnmount(() => {
             </span>
             <span class="source-copy">
               <strong>{{ source.name }}</strong>
-              <small>{{ source.width || '—' }} × {{ source.height || '—' }}</small>
+              <small>
+                {{ source.source_type === 'rtsp' ? 'RTSP' : '本地视频' }}
+                · {{ source.location || source.elevator_name || '未填写位置' }}
+              </small>
             </span>
             <span
               class="roi-mark"
@@ -426,7 +463,7 @@ onBeforeUnmount(() => {
             </span>
           </button>
           <div v-if="!sources.length && !loadingSources" class="empty-hint">
-            尚未上传视频
+            尚未登记可用设备
           </div>
         </div>
       </aside>
@@ -434,11 +471,10 @@ onBeforeUnmount(() => {
       <section class="monitor-stage panel">
         <header class="stage-header">
           <div class="stage-title">
-            <span class="stage-kicker">CAMERA FEED</span>
+            <span class="stage-kicker">实时画面</span>
             <strong>{{ selectedSource?.name || '未选择视频源' }}</strong>
             <span v-if="selectedSource" class="caption">
-              {{ selectedSource.fps || '—' }} FPS ·
-              {{ selectedSource.duration_seconds || '—' }} 秒
+              {{ selectedSourceMeta }}
             </span>
           </div>
           <div class="stage-actions">
@@ -452,17 +488,17 @@ onBeforeUnmount(() => {
             </el-button>
             <StatusPill v-if="taskStatus" :value="taskStatus" />
             <el-button
-              v-if="!taskActive"
+              v-if="auth.isAdmin && !taskActive"
               type="primary"
               :icon="VideoPlay"
               :disabled="!canStart"
               :loading="starting"
               @click="startTask"
             >
-              启动检测
+              开始监控
             </el-button>
             <el-button
-              v-else
+              v-else-if="auth.isAdmin"
               type="danger"
               plain
               :icon="VideoPause"
@@ -470,7 +506,7 @@ onBeforeUnmount(() => {
               :loading="stopping"
               @click="stopTask"
             >
-              停止任务
+              停止监控
             </el-button>
           </div>
         </header>
@@ -490,13 +526,18 @@ onBeforeUnmount(() => {
               </div>
               <template v-if="selectedSource">
                 <strong>
-                  {{ selectedSource.roi_config ? '准备启动检测' : '尚未配置 ROI' }}
+                  {{
+                    idleTitle
+                  }}
                 </strong>
-                <p v-if="!selectedSource.roi_config">
+                <p v-if="!auth.isAdmin">
+                  管理员为你的设备启动监控后，点击“刷新运行状态”即可只读观看画面并接收告警。
+                </p>
+                <p v-else-if="!selectedSource.roi_config">
                   请先在 ROI 配置页面标记电梯轿厢区域。
                 </p>
                 <RouterLink
-                  v-if="!selectedSource.roi_config"
+                  v-if="auth.isAdmin && !selectedSource.roi_config"
                   :to="{ path: '/roi', query: { sourceId: selectedSource.id } }"
                 >
                   <el-button type="primary" plain :icon="Aim">配置 ROI</el-button>
@@ -505,31 +546,7 @@ onBeforeUnmount(() => {
               <strong v-else>选择左侧视频源</strong>
             </div>
 
-            <div v-if="streamUrl" class="video-hud top">
-              <span class="live-dot" :class="{ inactive: !taskActive }" />
-              <span>{{ taskActive ? 'LIVE' : 'LAST FRAME' }}</span>
-              <span v-if="latestFrame !== null" class="mono">
-                FRAME {{ latestFrame }}
-              </span>
-            </div>
-            <div v-if="taskId" class="video-hud bottom">
-              <span>任务 #{{ taskId }}</span>
-              <span>{{ taskProgress }}%</span>
-            </div>
           </div>
-
-          <aside class="progress-shaft" aria-label="检测任务进度">
-            <span class="shaft-label">进度</span>
-            <div
-              v-for="segment in progressSegments"
-              :key="segment.label"
-              class="shaft-segment"
-              :class="{ active: segment.active }"
-            >
-              <small>{{ segment.label }}</small>
-              <i />
-            </div>
-          </aside>
         </div>
 
         <div class="track-strip">
@@ -546,7 +563,11 @@ onBeforeUnmount(() => {
                 <span class="mono">{{ formatTrackId(row.track_id) }}</span>
               </template>
             </el-table-column>
-            <el-table-column prop="class_name" label="类别" width="110" />
+            <el-table-column label="类别" width="110">
+              <template #default="{ row }">
+                {{ formatClassName(row.class_name) }}
+              </template>
+            </el-table-column>
             <el-table-column label="置信度" width="100">
               <template #default="{ row }">
                 {{ (Number(row.confidence) * 100).toFixed(1) }}%
@@ -592,7 +613,7 @@ onBeforeUnmount(() => {
               <el-icon><Warning /></el-icon>
             </div>
             <div class="event-copy">
-              <strong>{{ event.class_name || '两轮车' }}进入电梯</strong>
+              <strong>{{ formatClassName(event.class_name) }}进入电梯</strong>
               <span class="mono">
                 {{ formatTrackId(event.track_id) }} · {{ event.alarm_id }}
               </span>
@@ -616,6 +637,20 @@ onBeforeUnmount(() => {
                   ? '连接异常'
                   : '等待任务'
           }}
+        </div>
+        <div v-if="selectedSource" class="device-card">
+          <div class="device-card-title">
+            <el-icon><VideoCamera /></el-icon>
+            <span>当前监控设备</span>
+          </div>
+          <strong>{{ selectedSource.name }}</strong>
+          <small>
+            {{ selectedSource.location || selectedSource.elevator_name || '未填写安装位置' }}
+          </small>
+          <div class="device-card-state">
+            <span :class="{ running: taskActive }" />
+            {{ taskActive ? '流运行中' : selectedSource.enabled ? '等待启动' : '配置已停用' }}
+          </div>
         </div>
       </aside>
     </section>
@@ -659,14 +694,14 @@ onBeforeUnmount(() => {
 .rail-heading span {
   color: var(--ink-600);
   font-size: 12px;
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .rail-heading strong {
   color: var(--ink-900);
   font-family: var(--font-display);
   font-size: 18px;
-  font-weight: 650;
+  font-weight: 700;
 }
 
 .rail-heading > .el-icon {
@@ -695,12 +730,12 @@ onBeforeUnmount(() => {
 }
 
 .source-row:hover {
-  background: #f5f7f6;
+  background: var(--surface-100);
 }
 
 .source-row.active {
-  border-color: #b9d8d3;
-  background: #edf7f5;
+  border-color: #bfd0fa;
+  background: var(--blue-100);
 }
 
 .source-row:disabled {
@@ -766,11 +801,9 @@ onBeforeUnmount(() => {
 }
 
 .stage-kicker {
-  color: var(--teal-700);
-  font-family: var(--font-data);
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
+  color: var(--blue-700);
+  font-size: 12px;
+  font-weight: 600;
 }
 
 .stage-title strong {
@@ -778,7 +811,7 @@ onBeforeUnmount(() => {
   color: var(--ink-900);
   font-family: var(--font-display);
   font-size: 18px;
-  font-weight: 650;
+  font-weight: 700;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -792,9 +825,7 @@ onBeforeUnmount(() => {
 }
 
 .video-stage {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 42px;
-  gap: 10px;
+  min-width: 0;
 }
 
 .video-canvas {
@@ -881,82 +912,6 @@ onBeforeUnmount(() => {
   line-height: 1.7;
 }
 
-.video-hud {
-  position: absolute;
-  right: 12px;
-  left: 12px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 7px 9px;
-  background: rgba(8, 14, 18, 0.76);
-  color: #dce5e9;
-  font-family: var(--font-data);
-  font-size: 10px;
-  backdrop-filter: blur(4px);
-}
-
-.video-hud.top {
-  top: 10px;
-}
-
-.video-hud.bottom {
-  bottom: 10px;
-  justify-content: space-between;
-}
-
-.live-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #e2683a;
-  box-shadow: 0 0 0 4px rgba(226, 104, 58, 0.15);
-}
-
-.live-dot.inactive {
-  background: #75858d;
-  box-shadow: none;
-}
-
-.progress-shaft {
-  display: flex;
-  align-items: center;
-  flex-direction: column;
-  justify-content: space-between;
-  padding: 8px 0;
-  border: 1px solid #2d3d46;
-  border-radius: 5px;
-  background: #101a21;
-}
-
-.shaft-label {
-  color: #637680;
-  font-size: 9px;
-  letter-spacing: 0.1em;
-  writing-mode: vertical-rl;
-}
-
-.shaft-segment {
-  display: flex;
-  width: 100%;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  color: #53656e;
-  font-family: var(--font-data);
-  font-size: 8px;
-}
-
-.shaft-segment i {
-  width: 11px;
-  height: 1px;
-  background: currentColor;
-}
-
-.shaft-segment.active {
-  color: #e0ae50;
-}
-
 .track-strip {
   margin-top: 13px;
   border-top: 1px solid var(--line-100);
@@ -1022,7 +977,7 @@ onBeforeUnmount(() => {
 .event-copy strong {
   color: var(--ink-800);
   font-size: 12px;
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .event-copy span,
@@ -1067,6 +1022,61 @@ onBeforeUnmount(() => {
   border-top: 1px solid var(--line-100);
   color: var(--ink-500);
   font-size: 10px;
+}
+
+.device-card {
+  display: flex;
+  flex-direction: column;
+  margin: 0 12px 12px;
+  padding: 14px;
+  border: 1px solid var(--line-200);
+  border-radius: 7px;
+  background: var(--surface-50);
+}
+
+.device-card-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--blue-700);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.device-card > strong {
+  margin-top: 10px;
+  overflow: hidden;
+  color: var(--ink-900);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.device-card > small {
+  margin-top: 3px;
+  color: var(--ink-500);
+  font-size: 10px;
+}
+
+.device-card-state {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 12px;
+  color: var(--ink-600);
+  font-size: 11px;
+}
+
+.device-card-state > span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #8a989f;
+}
+
+.device-card-state > span.running {
+  background: #3c9d88;
+  box-shadow: 0 0 0 4px rgba(60, 157, 136, 0.12);
 }
 
 .socket-state {
@@ -1141,10 +1151,6 @@ onBeforeUnmount(() => {
   .stage-actions {
     width: 100%;
     justify-content: space-between;
-  }
-
-  .video-stage {
-    grid-template-columns: minmax(0, 1fr) 34px;
   }
 
   .video-canvas,

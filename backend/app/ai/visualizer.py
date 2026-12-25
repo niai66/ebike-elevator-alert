@@ -1,7 +1,7 @@
 import cv2
 import numpy as np
 
-from app.ai.roi import RoiRegion
+from app.ai.roi import DoorLineRegion, RoiRegion
 from app.ai.tracking import TrackedDetection
 from app.ai.types import Detection, DetectionResult
 
@@ -58,6 +58,7 @@ class DetectionVisualizer:
         frame: np.ndarray,
         roi: RoiRegion,
         color: tuple[int, int, int] = (45, 180, 230),
+        door_line: DoorLineRegion | None = None,
     ) -> np.ndarray:
         output = frame.copy()
         height, width = output.shape[:2]
@@ -80,6 +81,37 @@ class DetectionVisualizer:
             1,
             cv2.LINE_AA,
         )
+        active_door_line = door_line or roi.door_line
+        if active_door_line is not None:
+            start = (
+                round(active_door_line.start[0] * (width - 1)),
+                round(active_door_line.start[1] * (height - 1)),
+            )
+            end = (
+                round(active_door_line.end[0] * (width - 1)),
+                round(active_door_line.end[1] * (height - 1)),
+            )
+            line_color = (40, 170, 255)
+            cv2.line(
+                output,
+                start,
+                end,
+                line_color,
+                thickness=3,
+                lineType=cv2.LINE_AA,
+            )
+            for point in (start, end):
+                cv2.circle(output, point, 5, line_color, thickness=-1)
+            cv2.putText(
+                output,
+                "Door line",
+                (start[0] + 8, max(18, start[1] - 8)),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.55,
+                line_color,
+                1,
+                cv2.LINE_AA,
+            )
         return output
 
     def _draw_detection(

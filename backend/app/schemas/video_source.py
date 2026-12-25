@@ -1,77 +1,55 @@
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
-from pydantic import (
-    BaseModel,
-    ConfigDict,
-    Field,
-    field_serializer,
-    model_validator,
-)
+from pydantic import BaseModel, ConfigDict, Field, field_serializer, model_validator
 
-from app.ai.roi import RoiRegion, RoiValidationError
-from app.models.enums import VideoSourceStatus, VideoSourceType
+from app.ai.roi import DoorLineRegion, RoiRegion, RoiValidationError
+from app.models.enums import VideoSourceType
 from app.utils.secrets import mask_connection_uri
 
 
 class VideoSourceCreate(BaseModel):
+    point_code: str | None = Field(default=None, max_length=50)
     name: str = Field(min_length=1, max_length=100)
-    device_id: int | None = None
+    building_name: str | None = Field(default=None, max_length=100)
+    elevator_name: str | None = Field(default=None, max_length=100)
+    location: str | None = Field(default=None, max_length=255)
     source_type: VideoSourceType
     storage_path: str | None = Field(default=None, max_length=500)
     source_uri: str | None = Field(default=None, max_length=500)
-    original_filename: str | None = Field(default=None, max_length=255)
-    checksum_sha256: str | None = Field(
-        default=None,
-        min_length=64,
-        max_length=64,
-    )
-    mime_type: str | None = Field(default=None, max_length=100)
-    file_size: int | None = Field(default=None, ge=0)
-    duration_seconds: float | None = Field(default=None, ge=0)
-    width: int | None = Field(default=None, ge=1)
-    height: int | None = Field(default=None, ge=1)
-    fps: float | None = Field(default=None, gt=0)
-    status: VideoSourceStatus = VideoSourceStatus.ACTIVE
+    enabled: bool = False
+    status: Literal["online", "offline"] = "offline"
 
     @model_validator(mode="after")
     def validate_source_location(self) -> "VideoSourceCreate":
         if self.source_type == VideoSourceType.RTSP and not self.source_uri:
             raise ValueError("RTSP 视频源必须提供 source_uri")
-        if self.source_type == VideoSourceType.FILE and not (
-            self.storage_path or self.source_uri
-        ):
+        if self.source_type == VideoSourceType.FILE and not (self.storage_path or self.source_uri):
             raise ValueError("文件视频源必须提供 storage_path 或 source_uri")
         return self
 
 
 class VideoSourceUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=100)
-    device_id: int | None = None
+    building_name: str | None = Field(default=None, max_length=100)
+    elevator_name: str | None = Field(default=None, max_length=100)
+    location: str | None = Field(default=None, max_length=255)
     source_type: VideoSourceType | None = None
     storage_path: str | None = Field(default=None, max_length=500)
     source_uri: str | None = Field(default=None, max_length=500)
-    original_filename: str | None = Field(default=None, max_length=255)
-    checksum_sha256: str | None = Field(
-        default=None,
-        min_length=64,
-        max_length=64,
-    )
-    mime_type: str | None = Field(default=None, max_length=100)
-    file_size: int | None = Field(default=None, ge=0)
-    duration_seconds: float | None = Field(default=None, ge=0)
-    width: int | None = Field(default=None, ge=1)
-    height: int | None = Field(default=None, ge=1)
-    fps: float | None = Field(default=None, gt=0)
-    status: VideoSourceStatus | None = None
+    enabled: bool | None = None
+    status: Literal["online", "offline"] | None = None
 
 
 class VideoSourceRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
-    device_id: int | None
+    point_code: str
     name: str
+    building_name: str | None
+    elevator_name: str | None
+    location: str | None
     source_type: str
     storage_path: str | None
     source_uri: str | None
@@ -83,9 +61,12 @@ class VideoSourceRead(BaseModel):
     width: int | None
     height: int | None
     fps: float | None
+    enabled: bool
     status: str
+    last_seen_time: datetime | None
     roi_config: dict[str, Any] | None
     created_by: int | None
+    creator_name: str | None = None
     created_at: datetime
     updated_at: datetime
 
@@ -94,14 +75,24 @@ class VideoSourceRead(BaseModel):
         return mask_connection_uri(value)
 
 
+class DoorLineUpdate(BaseModel):
+    start: tuple[float, float]
+    end: tuple[float, float]
+    margin: float = Field(default=0.015, ge=0.0, le=0.25)
+
+    def to_region(self) -> DoorLineRegion:
+        return DoorLineRegion(start=self.start, end=self.end, margin=self.margin)
+
+
 class RoiUpdate(BaseModel):
     points: list[tuple[float, float]]
     min_overlap: float = Field(default=0.15, ge=0.0, le=1.0)
+    door_line: DoorLineUpdate | None = None
 
     @model_validator(mode="after")
     def validate_roi(self) -> "RoiUpdate":
         try:
-            RoiRegion.from_iterable(self.points, min_overlap=self.min_overlap)
+            self.to_region()
         except RoiValidationError as exc:
             raise ValueError(str(exc)) from exc
         return self
@@ -110,5 +101,5 @@ class RoiUpdate(BaseModel):
         return RoiRegion.from_iterable(
             self.points,
             min_overlap=self.min_overlap,
+            door_line=self.door_line.to_region() if self.door_line else None,
         )
-

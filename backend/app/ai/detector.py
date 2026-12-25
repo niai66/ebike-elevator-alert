@@ -4,6 +4,7 @@ from typing import Any, Callable
 
 import numpy as np
 
+from app.ai.class_names import normalize_class_name
 from app.ai.types import BoundingBox, Detection, DetectionResult
 from app.core.runtime import PROJECT_ROOT, configure_ml_runtime
 
@@ -64,10 +65,17 @@ class YoloDetector:
         self.iou = iou
         self.image_size = image_size
         self.device = device
-        self.allowed_class_names = allowed_class_names
+        self.allowed_class_names = (
+            {
+                normalize_class_name(class_name)
+                for class_name in allowed_class_names
+            }
+            if allowed_class_names is not None
+            else None
+        )
         self._inference_lock = Lock()
         self.class_names = {
-            int(class_id): str(class_name)
+            int(class_id): normalize_class_name(str(class_name))
             for class_id, class_name in getattr(self._model, "names", {}).items()
         }
 
@@ -141,7 +149,12 @@ class YoloDetector:
             class_ids,
         ):
             class_id = int(class_id_value)
-            class_name = names.get(class_id, self.class_names.get(class_id, str(class_id)))
+            class_name = normalize_class_name(
+                names.get(
+                    class_id,
+                    self.class_names.get(class_id, str(class_id)),
+                )
+            )
             if (
                 self.allowed_class_names is not None
                 and class_name not in self.allowed_class_names

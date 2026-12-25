@@ -50,7 +50,7 @@ class FakeModel:
 def test_detector_normalizes_and_filters_results() -> None:
     detector = YoloDetector(
         "elevator_yolov8n-best.pt",
-        allowed_class_names={"motorcycle"},
+        allowed_class_names={"e-bike"},
         model_factory=lambda reference: FakeModel(),
     )
 
@@ -60,7 +60,7 @@ def test_detector_normalizes_and_filters_results() -> None:
     assert result.image_height == 480
     assert result.inference_ms == 12.5
     assert len(result.detections) == 1
-    assert result.detections[0].class_name == "motorcycle"
+    assert result.detections[0].class_name == "e-bike"
     assert result.detections[0].bbox.center == (45.0, 70.0)
 
 
